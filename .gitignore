@@ -1,0 +1,12 @@
+# Lokalne sekrety (NIGDY nie commituj prawdziwych haseł ani tokenów!)
+.env
+*.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Tymczasowe pliki lokalne
+*.log

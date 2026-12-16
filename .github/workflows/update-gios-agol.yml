@@ -1,0 +1,51 @@
+name: Aktualizacja danych GIOŚ w ArcGIS Online
+
+on:
+  schedule:
+    # Uruchamiane co 3 godziny (15 minut po pełnej godzinie, aby GIOŚ zdążył opublikować odczyt)
+    # 8 aktualizacji na dobę — bezpiecznie spełnia wymóg "przynajmniej raz na 24h bez ingerencji człowieka"
+    - cron: "15 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      rebuild_history:
+        description: "Odbuduj tabelę historii od zera (zaznacz tylko przy problemach)"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  sync-gios-to-agol:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Pobierz kod repozytorium
+        uses: actions/checkout@v4
+
+      - name: Skonfiguruj Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Zainstaluj zależności
+        run: pip install -r requirements.txt
+
+      - name: Pobierz dane z API GIOŚ v1 i zaktualizuj ArcGIS Online
+        env:
+          ARCGIS_PORTAL_URL: ${{ secrets.ARCGIS_PORTAL_URL }}
+          ARCGIS_USERNAME: ${{ secrets.ARCGIS_USERNAME }}
+          ARCGIS_PASSWORD: ${{ secrets.ARCGIS_PASSWORD }}
+          ARCGIS_CLIENT_ID: ${{ secrets.ARCGIS_CLIENT_ID }}
+          ARCGIS_CLIENT_SECRET: ${{ secrets.ARCGIS_CLIENT_SECRET }}
+          AGOL_STATIONS_LAYER_URL: ${{ secrets.AGOL_STATIONS_LAYER_URL }}
+          AGOL_HISTORY_LAYER_URL: ${{ secrets.AGOL_HISTORY_LAYER_URL }}
+          GIOS_VOIVODESHIP: "MAŁOPOLSKIE"
+          GIOS_ONLY_COMPLETE: "true"
+        run: |
+          if [ -z "$AGOL_STATIONS_LAYER_URL" ]; then
+            echo "INFO: Brak sekretu AGOL_STATIONS_LAYER_URL — uruchamiam test lokalny ETL (dodaj sekrety wg README.md, aby włączyć synchronizację z ArcGIS Online)."
+            python scripts/run_pipeline.py --local-only
+          elif [ "${{ github.event.inputs.rebuild_history }}" = "true" ]; then
+            python scripts/run_pipeline.py --sync-agol --rebuild-history
+          else
+            python scripts/run_pipeline.py --sync-agol
+          fi
